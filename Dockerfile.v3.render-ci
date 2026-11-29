@@ -1,0 +1,9 @@
+# Equivalent to the locally tested Dockerfile.v3-ui, but public base image for CI.
+FROM docker.io/ngoctien1802/tfc-mlops:v1
+
+USER root
+COPY --chown=10001:10001 frontend/ /opt/tfc/frontend/
+COPY --chown=10001:10001 docker_app/main.py /opt/tfc/docker_app/main.py
+USER tfcuser
+
+# Inherited from TF-C V1: WORKDIR, EXPOSE, HEALTHCHECK, CMD, checkpoints.

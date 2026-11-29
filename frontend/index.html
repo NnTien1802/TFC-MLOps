@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8fc">
+  <meta name="description" content="TF-C V3 – bảng điều khiển dự đoán Gesture từ chuỗi 206 giá trị đã tiền xử lý.">
+  <title>TF-C V3 | AI-Powered Gesture Recognition</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="site-shell">
+    <header class="hero">
+      <div class="hero-title-area">
+        <div class="brand-symbol" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none"><path d="M5 20h5m3-8v16m5-23v30m5-21v12m5-18v24m4-12h4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+        </div>
+        <div>
+          <div class="eyebrow">GESTURELAB <span class="eyebrow-divider">/</span> V3 TF-C RESEARCH DEMO</div>
+          <h1>AI-Powered <span>Gesture Recognition</span></h1>
+          <p class="hero-sub">Phân loại cử chỉ từ chuỗi thời gian bằng Time-Frequency Consistency (TF-C) · HAR → Gesture</p>
+        </div>
+      </div>
+      <div class="hero-right">
+        <div class="status-badge" id="model-status-badge" role="status" aria-live="polite"><span class="status-dot" id="model-status-dot"></span><span id="model-status-text">Đang kiểm tra API…</span></div>
+        <div class="header-metadata"><span>Original TF-C</span><span class="meta-divider">•</span><span>8 classes</span><span class="meta-divider">•</span><span>206 inputs</span></div>
+      </div>
+    </header>
+
+    <div class="section-line"><span>THỬ NGHIỆM MÔ HÌNH</span><span>Chọn dữ liệu → xem biểu diễn → chạy dự đoán TF-C</span></div>
+
+    <main class="workspace" aria-label="TF-C V3 prediction workspace">
+      <section class="panel panel-input" aria-labelledby="input-title">
+        <div class="section-header">
+          <span class="step-number">01</span>
+          <div><h2 id="input-title">Input data</h2><p>Dữ liệu đầu vào cho mô hình V3</p></div>
+        </div>
+        <div class="section-rule"></div>
+        <div class="segmented" role="group" aria-label="Chọn nguồn dữ liệu">
+          <button class="segment is-active" type="button" id="mode-sample" aria-pressed="true">Mẫu minh họa</button>
+          <button class="segment" type="button" id="mode-file" aria-pressed="false">Tải tệp</button>
+        </div>
+
+        <div id="sample-section">
+          <div class="notice notice-violet"><span class="notice-icon">●</span><span>Mẫu tổng hợp để thử giao diện/API; <strong>không phải mẫu Gesture thật</strong>.</span></div>
+          <label class="field-label" for="sample-select">Chọn tín hiệu mẫu</label>
+          <div class="select-wrap"><select id="sample-select">
+            <option value="wave">Sóng điều hòa + nhiễu nhẹ</option>
+            <option value="pulse">Chuỗi xung vận động</option>
+            <option value="mix">Tín hiệu trộn nhiều tần số</option>
+          </select><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
+          <div class="mini-signal-card"><div class="mini-caption"><span class="tiny-dot"></span>Tín hiệu đang chọn <span>206 điểm</span></div><canvas id="mini-chart" height="82" aria-label="Biểu đồ dạng sóng mẫu"></canvas><p>Chỉ dùng để minh họa luồng xử lý, không đánh giá độ chính xác.</p></div>
+        </div>
+
+        <div id="file-section" hidden>
+          <div class="notice notice-blue"><span class="notice-icon">●</span><span>Chỉ nhận <strong>206 số đã tiền xử lý</strong>, đúng giao thức API V3.</span></div>
+          <label class="drop-zone" id="drop-zone" for="file-input" tabindex="0">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 16.5V19a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <strong>Tải tệp CSV / TXT / JSON</strong><span>Kéo thả tệp hoặc bấm để chọn</span><small>1 dòng 206 số, 206 dòng số, hoặc JSON {"samples": [...]}</small>
+          </label>
+          <input id="file-input" type="file" accept=".csv,.txt,.json,text/csv,application/json" hidden>
+          <div id="file-feedback" class="file-feedback" role="status" aria-live="polite">Chưa có tệp nào được chọn.</div>
+        </div>
+
+        <div class="info-stats" aria-label="Thông tin vector đầu vào">
+          <div><span>Độ dài</span><strong id="stat-count">206</strong></div>
+          <div><span>Dạng đầu vào</span><strong>1 × 206</strong></div>
+          <div><span>Số lớp</span><strong>8</strong></div>
+        </div>
+        <details class="information-accordion">
+          <summary>Thông tin tiền xử lý <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+          <div class="accordion-content"><p>API V3 nhận 206 giá trị hữu hạn theo đúng tiền xử lý khi huấn luyện Gesture. Backend tạo nhánh tần số bằng <code>abs(FFT(x))</code>.</p><p><strong>Không</strong> tự động chuyển dữ liệu cảm biến thô 3 trục X/Y/Z thành đầu vào hợp lệ. Cần có preprocessing gốc trước khi tải lên.</p></div>
+        </details>
+        <div class="input-bottom-note"><span class="small-orbit"></span>Đầu vào được kiểm tra độ dài và giá trị hữu hạn trước khi gửi.</div>
+      </section>
+
+      <section class="panel panel-preview" aria-labelledby="preview-title">
+        <div class="section-header"><span class="step-number">02</span><div><h2 id="preview-title">Preview</h2><p>Biểu diễn tín hiệu thời gian và tần số</p></div></div>
+        <div class="section-rule"></div>
+        <div class="preview-toolbar"><span>Vector đang xem</span><span class="vector-badge" id="vector-badge">206 / 206 giá trị</span></div>
+        <div class="chart-card time-card"><div class="chart-heading"><strong>Time domain</strong><span>1D signal · x(t)</span></div><canvas id="time-chart" height="156" aria-label="Biểu đồ 206 giá trị miền thời gian"></canvas><div class="chart-axis"><span>0</span><span>51</span><span>103</span><span>154</span><span>205</span></div><div class="chart-legend"><span class="legend-key"></span>Input time series</div></div>
+        <div class="chart-card freq-card"><div class="chart-heading"><strong>Frequency domain</strong><span>|FFT(x)| · relative scale</span></div><canvas id="freq-chart" height="136" aria-label="Biểu đồ FFT miền tần số"></canvas><div class="chart-axis"><span>0</span><span>0.125</span><span>0.25</span><span>0.375</span><span>0.5</span></div></div>
+        <div class="signal-metrics"><div><span>Std</span><strong id="std-value">—</strong></div><div><span>Peak |x|</span><strong id="peak-value">—</strong></div><div><span>RMS</span><strong id="rms-value">—</strong></div></div>
+        <p class="preview-note">Biểu đồ FFT được tính trên trình duyệt để trực quan hóa. Dự đoán thực tế được backend TF-C thực hiện.</p>
+        <button id="predict-button" class="primary-button" type="button"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m9 6 9 6-9 6V6Z"/></svg><span>Run TF-C Prediction</span><span class="button-arrow">→</span></button>
+        <p class="button-help">Kết quả chỉ có khi FastAPI V3 đang kết nối và checkpoint hợp lệ.</p>
+      </section>
+
+      <section class="panel panel-result" aria-labelledby="result-title">
+        <div class="section-header"><span class="step-number">03</span><div><h2 id="result-title">Prediction result</h2><p>Kết quả suy luận từ mô hình TF-C thật</p></div></div>
+        <div class="section-rule"></div>
+        <div class="result-main-card"><span class="overline">PREDICTED GESTURE</span><div class="prediction-display" id="prediction-display" aria-live="polite">Chưa dự đoán</div><p id="prediction-desc">Nhấn Run TF-C Prediction để nhận kết quả từ backend.</p></div>
+        <div class="result-score-card"><div class="result-row"><strong>Softmax score</strong><span id="top-score-text">—</span></div><div class="confidence-track"><div id="confidence-fill"></div></div><p id="score-note">Điểm Softmax được trả về bởi classifier 8 lớp.</p></div>
+        <div class="classes-card"><div class="result-row"><strong>Class scores</strong><span>8 classes</span></div><div class="class-bars" id="class-bars"><div class="scores-placeholder"><svg viewBox="0 0 24 24" fill="none"><path d="M5 19V9m5 10V5m5 14v-7m5 7V3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>Điểm của 8 lớp sẽ xuất hiện tại đây sau khi chạy TF-C.</span></div></div></div>
+        <div class="run-message" id="run-message" role="status" aria-live="polite"><span class="ring-icon"></span><div><strong>Sẵn sàng phân tích</strong><span>Chọn dữ liệu và bắt đầu chạy dự đoán.</span></div></div>
+        <div class="result-bottom"><div class="result-row"><label for="true-label">Nhãn thực tế (nếu có)</label><select id="true-label"><option value="">Không có nhãn</option><option value="0">Lớp 0</option><option value="1">Lớp 1</option><option value="2">Lớp 2</option><option value="3">Lớp 3</option><option value="4">Lớp 4</option><option value="5">Lớp 5</option><option value="6">Lớp 6</option><option value="7">Lớp 7</option></select></div><button class="secondary-button" id="export-button" type="button" disabled>Tải kết quả dự đoán (.csv) <span>↗</span></button></div>
+      </section>
+    </main>
+
+    <footer class="footer-information">
+      <div><span class="footer-kicker">VỀ MÔ HÌNH</span><p>TF-C gốc · 2 Transformer Encoders · HAR pre-train → Gesture fine-tune · <strong>8 lớp</strong>. Không sử dụng DINOv3.</p></div>
+      <div><span class="footer-kicker">ĐỊNH DẠNG DỮ LIỆU</span><p>CSV / TXT / JSON · vector 206 giá trị đã tiền xử lý. Mẫu tổng hợp chỉ để thử luồng, không phải dữ liệu kiểm định.</p></div>
+      <div class="footer-link"><a href="https://github.com/NnTien1802/TFC-MLOps" target="_blank" rel="noopener noreferrer">GitHub V3 ↗</a></div>
+    </footer>
+    <div class="bottom-caption"><span>GestureLab · Academic research interface · V3</span><span id="footer-api">Backend: /health · /model-info · /predict</span></div>
+  </div>
+</body>
+</html>

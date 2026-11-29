@@ -1,4 +1,4 @@
-name: Deploy TF-C V3 to Render
+name: Deploy TF-C V3 Gesture V2 to Render
 
 on:
   workflow_dispatch:
@@ -8,6 +8,8 @@ on:
       - 'frontend/**'
       - 'docker_app/**'
       - 'Dockerfile.v3.render-ci'
+      - 'scripts/smoke_v3.py'
+      - 'scripts/deploy_render_image.py'
       - '.github/workflows/deploy-v3.yml'
 
 permissions:
@@ -22,42 +24,42 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
-      - name: Checkout V3 source
+      - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Verify all V3 deployment files exist
-        shell: bash
+      - name: Verify required files
         run: |
           test -s Dockerfile.v3.render-ci
           test -s frontend/index.html
           test -s frontend/app.js
           test -s frontend/styles.css
           test -s docker_app/main.py
-          grep -q 'RedirectResponse' docker_app/main.py
+          test -s docker_app/verify_model.py
+          python3 -m py_compile scripts/smoke_v3.py scripts/deploy_render_image.py
 
-      - name: Set up Docker Buildx
+      - name: Set up Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build local test image
-        run: docker build --file Dockerfile.v3.render-ci --tag tfc-v3-smoke:ci .
+      - name: Build pinned Gesture V2 image
+        run: docker build --platform linux/amd64 -f Dockerfile.v3.render-ci -t tfc-v3-gesture-v2-smoke:ci .
 
-      - name: Check model loading, UI and root redirect
+      - name: Smoke test image (model, routes, inference)
         shell: bash
         run: |
-          docker run -d --name tfc-v3-ci -p 18000:8000 tfc-v3-smoke:ci
-          trap 'docker logs tfc-v3-ci || true; docker rm -f tfc-v3-ci || true' EXIT
-          ok=0
-          for attempt in $(seq 1 60); do
+          set -euo pipefail
+          docker run -d --name tfc-v3-gesture-v2-ci -p 18000:8000 tfc-v3-gesture-v2-smoke:ci
+          trap 'docker logs tfc-v3-gesture-v2-ci || true; docker rm -f tfc-v3-gesture-v2-ci || true' EXIT
+          docker exec tfc-v3-gesture-v2-ci sha256sum /opt/tfc/models/tfc_har_gesture_model.pt
+          ready=0
+          for attempt in $(seq 1 75); do
             if curl -fsS http://127.0.0.1:18000/health | grep -q '"model_loaded":true'; then
-              ok=1
+              ready=1
               break
             fi
             sleep 2
           done
-          test "$ok" -eq 1
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18000/)" = 307
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18000/ui/)" = 200
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18000/model-info)" = 200
+          test "$ready" -eq 1
+          python3 scripts/smoke_v3.py --url http://127.0.0.1:18000
 
       - name: Sign in to Docker Hub
         uses: docker/login-action@v3
@@ -65,21 +67,19 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Build and push verified image
+      - name: Build and push Gesture V2 (stable + commit tag)
         uses: docker/build-push-action@v6
         with:
           context: .
           file: Dockerfile.v3.render-ci
+          platforms: linux/amd64
           push: true
           tags: |
-            docker.io/ngoctien1802/tfc-mlops:v3-ui
-            docker.io/ngoctien1802/tfc-mlops:v3-${{ github.sha }}
+            docker.io/ngoctien1802/tfc-mlops:v3-gesture-v2
+            docker.io/ngoctien1802/tfc-mlops:v3-gesture-v2-${{ github.sha }}
 
-      - name: Deploy latest V3 image on Render
+      - name: Deploy exactly this commit image to Render
         env:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
-        shell: bash
         run: |
-          test -n "$RENDER_DEPLOY_HOOK_URL"
-          curl --fail --silent --show-error --retry 3 --max-time 40 -X POST "$RENDER_DEPLOY_HOOK_URL" > /dev/null
-          echo 'Render deployment requested; check Render dashboard for final Live status.'
+          python3 scripts/deploy_render_image.py --image 'docker.io/ngoctien1802/tfc-mlops:v3-gesture-v2-${{ github.sha }}'

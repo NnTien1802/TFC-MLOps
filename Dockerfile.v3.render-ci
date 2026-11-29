@@ -1,9 +1,14 @@
-# Equivalent to the locally tested Dockerfile.v3-ui, but public base image for CI.
-FROM docker.io/ngoctien1802/tfc-mlops:v1
+# TF-C V3 / Gesture V2: immutable checkpoint base (manifest digest recorded on 2026-11-29)
+# Image already includes the independently tested Gesture V2 model + classifier.
+FROM docker.io/ngoctien1802/tfc-mlops@sha256:57b03b77e01f02bcb9788b6e1cb120bb1a39858dca97c69b9881d5df6cd3efbc
 
 USER root
 COPY --chown=10001:10001 frontend/ /opt/tfc/frontend/
 COPY --chown=10001:10001 docker_app/main.py /opt/tfc/docker_app/main.py
+COPY --chown=10001:10001 docker_app/verify_model.py /opt/tfc/docker_app/verify_model.py
+
+# Fail the build if the image does not contain the validated Gesture V2 model.
+RUN echo '80aa8203e2498e13c2c34802ac882046b5c8f606a6f9dfe1b583e887290029c0  /opt/tfc/models/tfc_har_gesture_model.pt' | sha256sum -c -
 USER tfcuser
 
-# Inherited from TF-C V1: WORKDIR, EXPOSE, HEALTHCHECK, CMD, checkpoints.
+# Inherit image CMD, WORKDIR, EXPOSE, packages, and the Gesture V2 checkpoint.
